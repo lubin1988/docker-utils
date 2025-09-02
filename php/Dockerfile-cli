@@ -1,0 +1,55 @@
+# Dockerfile.build — общий образ для шага build (сборка vendor_* артефактов)
+# Single-stage (без multistage). Собирается редко и переиспользуется в CI.
+# Внимание: образ привязан к версии PHP и Alpine (musl). Для Debian нужен отдельный билд.
+
+ARG PHP_VERSION=8.3.13
+FROM php:${PHP_VERSION}-cli-alpine
+
+# ---- RUNTIME (останется в образе билдера) ----
+# Набор рантайм-либ, на которые опираются собранные PHP-расширения и сам Composer
+RUN apk add --no-cache \
+     icu-libs libzip zlib \
+     libpng freetype libjpeg-turbo \
+     libxml2 libxslt gmp rabbitmq-c \
+     openssl ca-certificates \
+     git unzip curl bash openssh-client \
+     && update-ca-certificates
+
+# ---- BUILD DEPS (временные; удалим после сборки расширений) ----
+# Сборка core-extensions + PECL, затем очистка.
+RUN apk add --no-cache --virtual .build-deps \
+          $PHPIZE_DEPS \
+          icu-dev libzip-dev zlib-dev \
+          libpng-dev freetype-dev libjpeg-turbo-dev \
+          libxml2-dev libxslt-dev gmp-dev \
+          rabbitmq-c-dev openssl-dev
+
+# Собираем core-extensions
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
+     && docker-php-ext-install -j"$(nproc)" \
+          gd zip intl xsl gmp pcntl pdo_mysql bcmath
+
+# PECL
+RUN pecl install amqp redis \
+     && docker-php-ext-enable amqp redis \
+     && pecl clear-cache && rm -rf /tmp/pear
+
+# ---- Composer (как ты хотел: через curl | php) ----
+RUN curl -sS https://getcomposer.org/installer | php \
+     && mv composer.phar /usr/local/bin/composer \
+     && rm -rf /root/.composer /tmp/composer
+
+# ---- BUILD-DEPS (удалим после сборки расширений) ----
+# по желанию — чтобы уменьшить размер публикуемого базового образа:
+RUN apk del .build-deps || true
+
+# Полезные ENV для CI
+ENV COMPOSER_ALLOW_SUPERUSER=1 \
+     COMPOSER_NO_INTERACTION=1 \
+     COMPOSER_MEMORY_LIMIT=-1
+
+# Рабочая директория (в CI сюда монтируется код)
+WORKDIR /var/www/html
+
+# Быстрая самопроверка
+CMD ["composer", "--version"]
