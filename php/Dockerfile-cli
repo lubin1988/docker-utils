@@ -2,7 +2,7 @@
 # Single-stage (без multistage). Собирается редко и переиспользуется в CI.
 # Внимание: образ привязан к версии PHP и Alpine (musl). Для Debian нужен отдельный билд.
 
-ARG PHP_VERSION=8.3.13
+ARG PHP_VERSION=8.3.25
 FROM php:${PHP_VERSION}-cli-alpine
 
 # ---- RUNTIME (останется в образе билдера) ----
