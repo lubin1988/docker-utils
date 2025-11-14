@@ -1,8 +1,10 @@
 # Dockerfile.build — общий образ для шага build (сборка vendor_* артефактов)
 # Single-stage (без multistage). Собирается редко и переиспользуется в CI.
 # Внимание: образ привязан к версии PHP и Alpine (musl). Для Debian нужен отдельный билд.
+# sudo docker build -t lubin1988/build-php-fpm:8.4.14 -f php/Dockerfile-fpm .
+# sudo docker push lubin1988/build-php-fpm:8.4.14
 
-ARG PHP_VERSION=8.3.25
+ARG PHP_VERSION=8.4.14
 FROM php:${PHP_VERSION}-fpm-alpine
 
 # ---- RUNTIME (останется в образе билдера) ----
